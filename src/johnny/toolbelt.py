@@ -1,5 +1,6 @@
 import json
 import subprocess
+import os
 
 class ToolBelt:
     """
@@ -36,19 +37,18 @@ class ToolBelt:
         if confirm != 'y':
             return "User denied action."
 
-        if tool == "shell":
+        if tool == "run_cmd" or tool == "shell":
             return self._exec_shell(args)
         elif tool == "read_file":
             return self._read_file(args)
         elif tool == "write_file":
-            return "Write function pending implementation."
+            return self._write_file(args)
         else:
             return f"Unknown tool: {tool}"
 
     def _exec_shell(self, command):
         try:
-            # For Windows compatibility (since you are testing on Windows now),
-            # we add shell=True. On Linux, this is standard.
+            # shell=True is generally required for complex commands
             result = subprocess.getoutput(command)
             return f"STDOUT:\n{result}"
         except Exception as e:
@@ -60,3 +60,35 @@ class ToolBelt:
                 return f.read()
         except Exception as e:
             return f"Error reading file: {e}"
+
+    def _write_file(self, args):
+        """
+        Writes content to a file. 
+        Expects args to be a dict: {'path': '...', 'content': '...'}
+        """
+        try:
+            # Handle cases where args might be a string (error handling)
+            if not isinstance(args, dict):
+                return "Error: write_file expects a dictionary with 'path' and 'content'"
+
+            path = args.get("path")
+            content = args.get("content")
+
+            if not path or content is None:
+                return "Error: Missing 'path' or 'content' in arguments."
+
+            # Security: Prevent directory traversal
+            if ".." in path or path.startswith("/"):
+                 return "Error: Access denied. You can only write to local folders."
+            
+            # Auto-create directories if they don't exist
+            folder = os.path.dirname(path)
+            if folder and not os.path.exists(folder):
+                os.makedirs(folder)
+                
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(content)
+                
+            return f"Success: File '{path}' written."
+        except Exception as e:
+            return f"Error writing file: {e}"
