@@ -9,30 +9,23 @@ class ToolBelt:
     """
     
     def __init__(self):
-        # ANSI Color Codes for Standard Lib UI
+        # ANSI Color Codes
         self.CYAN = '\033[96m'
         self.GREEN = '\033[92m'
         self.RED = '\033[91m'
         self.RESET = '\033[0m'
 
     def run(self, command_data):
-        """
-        Executes a validated JSON command dictionary.
-        """
         tool = command_data.get("tool")
         args = command_data.get("args", "")
         reason = command_data.get("reason", "No reason given")
-        
         return self._dispatch(tool, args, reason)
 
     def _dispatch(self, tool, args, reason):
-        """Routing logic"""
-        
         print(f"\n{self.CYAN}--- MISSION ACTION ---{self.RESET}")
         print(f"Goal:   {reason}")
         print(f"Action: {self.GREEN}{tool} -> {args}{self.RESET}")
         
-        # The Permission Gate
         confirm = input(f"{self.RED}Authorize? [y/N]: {self.RESET}").lower()
         if confirm != 'y':
             return "User denied action."
@@ -47,14 +40,23 @@ class ToolBelt:
             return f"Unknown tool: {tool}"
 
     def _exec_shell(self, command):
+        # FIX: Unwrap dictionary if the LLM tries to be fancy
+        if isinstance(command, dict):
+            # Try to grab the command from common keys
+            command = command.get("command") or command.get("cmd") or ""
+        
         try:
-            # shell=True is generally required for complex commands
-            result = subprocess.getoutput(command)
+            # str(command) ensures we don't crash if it's still weird
+            result = subprocess.getoutput(str(command))
             return f"STDOUT:\n{result}"
         except Exception as e:
             return f"Error executing shell: {e}"
 
     def _read_file(self, path):
+        # FIX: Unwrap dictionary here too just in case
+        if isinstance(path, dict):
+            path = path.get("path") or path.get("filename") or ""
+
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 return f.read()
@@ -62,26 +64,21 @@ class ToolBelt:
             return f"Error reading file: {e}"
 
     def _write_file(self, args):
-        """
-        Writes content to a file. 
-        Expects args to be a dict: {'path': '...', 'content': '...'}
-        """
         try:
-            # Handle cases where args might be a string (error handling)
+            # Handle mixed input types (String vs Dict)
             if not isinstance(args, dict):
-                return "Error: write_file expects a dictionary with 'path' and 'content'"
+                return "Error: write_file expects a dictionary: {'path': '...', 'content': '...'}"
 
             path = args.get("path")
             content = args.get("content")
 
             if not path or content is None:
-                return "Error: Missing 'path' or 'content' in arguments."
+                return "Error: Missing 'path' or 'content'."
 
-            # Security: Prevent directory traversal
             if ".." in path or path.startswith("/"):
-                 return "Error: Access denied. You can only write to local folders."
+                 return "Error: Access denied. Local folders only."
             
-            # Auto-create directories if they don't exist
+            # Auto-create directories
             folder = os.path.dirname(path)
             if folder and not os.path.exists(folder):
                 os.makedirs(folder)
