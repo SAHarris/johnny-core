@@ -7,7 +7,7 @@ class Brain:
         genai.configure(api_key=self.api_key)
         # Using 1.5 Flash for speed/cost, or Pro for smarts. 
         # Ensure your API key supports the model you choose.
-        self.model = genai.GenerativeModel('gemini-pro') 
+        self.model = genai.GenerativeModel('gemini-2.5-flash') 
         self.chat = self.model.start_chat(history=[])
 
     def _load_key(self):
